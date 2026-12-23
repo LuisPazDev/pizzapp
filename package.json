@@ -1,9 +1,11 @@
 {
   "name": "pizzapp-demo",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "test": "node --test orders.test.mjs",
+    "portable": "npm run build && node portable.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

@@ -1,75 +1,24 @@
 import React, { useState, useEffect, useRef, useContext } from "react";
 import { createRoot } from "react-dom/client";
 import { CartContext } from "./CartContext.jsx";
-((images = IMAGES),
-  (brand = "PizzApp"),
-  (key = "lp.v3." + brand),
-  (bag = "Cart"),
-  (money = (c) => "$" + (c / 100).toFixed(2)));
-const catalog = [
-  [
-    "Garden pie",
-    "Pizzas",
-    "pizzacard",
-    1650,
-    "Fresh greens, mushrooms & mozzarella",
-  ],
-  [
-    "Classic pepperoni",
-    "Pizzas",
-    "pizzacard2",
-    1800,
-    "Tomato sauce, pepperoni & mozzarella",
-  ],
-  [
-    "Basil margherita",
-    "Pizzas",
-    "pizzacard3",
-    1500,
-    "Fresh basil, tomatoes & olive oil",
-  ],
-  [
-    "Chocolate shakes",
-    "Desserts",
-    "dessertsmenu",
-    950,
-    "A pair of chocolate milkshakes",
-  ],
-  [
-    "Citrus iced tea",
-    "Drinks",
-    "drinksmenu",
-    450,
-    "Fresh citrus, mint & black tea",
-  ],
-].map(([name, category, img, price, detail], i) => ({
-  id: i + 1,
-  name,
-  category,
-  img,
+import { Ticket, Pickup } from "./Receipt.jsx";
+import {
+  catalog,
+  get,
   price,
-  detail,
-  options: i < 3 ? ["12″", "16″"] : ["Regular"],
-}));
-const get = (r) => catalog[r.id - 1],
-  price = (r) => get(r).price + (r.option === "16″" ? 450 : 0),
-  line = (r) => r.id + ":" + r.option;
-function valid(c) {
-  return (
-    Array.isArray(c) &&
-    c.length <= 50 &&
-    c.every(
-      (r) =>
-        r &&
-        Number.isInteger(r.id) &&
-        get(r)?.options.includes(r.option) &&
-        Number.isInteger(r.quantity) &&
-        r.quantity > 0 &&
-        r.quantity <= 12,
-    ) &&
-    new Set(c.map(line)).size === c.length
-  );
-}
+  line,
+  valid,
+  totals,
+  makeReceipt,
+  restoreReceipt,
+  slots,
+} from "./orders.mjs";
+const images = IMAGES,
+  brand = "PizzApp",
+  bag = "Cart",
+  key = "lp.v3.PizzApp",
+  receiptKey = key + ".receipt",
+  money = (c) => "$" + (c / 100).toFixed(2);
 function load() {
   try {
     const c = JSON.parse(localStorage.getItem(key));
@@ -96,7 +45,7 @@ function Product({ item }) {
       </div>
       <div className="line">
         <h3>{item.name}</h3>
-        <b>{money(price(r))}</b>
+        <b aria-live="polite">{money(price(r))}</b>
       </div>
       <p>{item.detail}</p>
       <div className="line">
@@ -109,11 +58,17 @@ function Product({ item }) {
             {item.options.map((x) => (
               <option key={x} value={x}>
                 {x}
+                {x === "16″" ? " +$4.50" : ""}
               </option>
             ))}
           </select>
         )}
-        <button className="add" disabled={!option} onClick={() => add(r)}>
+        <button
+          className="add"
+          aria-label={"Add " + item.name + " to cart"}
+          disabled={!option}
+          onClick={() => add(r)}
+        >
           {option ? "Add to " + bag.toLowerCase() + " ＋" : "Select size"}
         </button>
       </div>
@@ -124,7 +79,16 @@ function App() {
   const [cart, setCart] = useState(load),
     [cat, setCat] = useState("All"),
     [view, setView] = useState(""),
-    [receipt, setReceipt] = useState(""),
+    [reservation, setReservation] = useState(""),
+    [receipt, setReceipt] = useState(() => {
+      try {
+        return restoreReceipt(localStorage.getItem(receiptKey));
+      } catch {
+        return null;
+      }
+    }),
+    [ticketSaved, setTicketSaved] = useState(true),
+    [choices, setChoices] = useState([]),
     [q, setQ] = useState(""),
     [busy, setBusy] = useState(false),
     [error, err] = useState(""),
@@ -138,14 +102,33 @@ function App() {
       save(false);
     }
   }, [cart]);
+  useEffect(() => {
+    if (view && dlg.current.open) {
+      dlg.current.scrollTop = 0;
+      dlg.current.querySelector("h2").focus({ preventScroll: true });
+    }
+  }, [view]);
   function show(v) {
+    if (v === "checkout") setChoices(slots());
+    if (v === "checkout" || v === "book") {
+      lock.current = false;
+      setBusy(false);
+    }
     err("");
     setView(v);
     if (!dlg.current.open) dlg.current.showModal();
   }
-  const count = cart.reduce((a, r) => a + r.quantity, 0),
-    subtotal = cart.reduce((a, r) => a + price(r) * r.quantity, 0),
-    tax = Math.round(subtotal * 0.04);
+  const { count, subtotal, tax } = totals(cart);
+  function remember(next) {
+    setReceipt(next);
+    try {
+      if (next) localStorage.setItem(receiptKey, JSON.stringify(next));
+      else localStorage.removeItem(receiptKey);
+      setTicketSaved(true);
+    } catch {
+      setTicketSaved(false);
+    }
+  }
   function adjust(r, n) {
     setCart((c) =>
       c
@@ -177,24 +160,28 @@ function App() {
     if (table && !(new Date(f.get("date") + "T" + f.get("time")) > new Date()))
       return err("Choose a future time.");
     if (!table && !cart.length) return;
+    const now = new Date();
+    const pickup = f.get("pickup");
+    if (!table && !slots(now).includes(pickup)) {
+      setChoices(slots(now));
+      return err("That time is no longer available. Choose a new pickup time.");
+    }
     lock.current = true;
     setBusy(true);
-    const result = table
-      ? f.get("guests") +
-        (f.get("guests") === "1" ? " guest · " : " guests · ") +
-        f.get("date") +
-        " · " +
-        f.get("time")
-      : count +
-        " item" +
-        (count === 1 ? "" : "s") +
-        " · " +
-        money(subtotal + tax);
-    setReceipt(result);
-    if (!table) setCart([]);
-    show(table ? "reserved" : "done");
-    lock.current = false;
-    setBusy(false);
+    if (table) {
+      setReservation(
+        f.get("guests") +
+          (f.get("guests") === "1" ? " guest · " : " guests · ") +
+          f.get("date") +
+          " · " +
+          f.get("time"),
+      );
+      show("reserved");
+    } else {
+      remember(makeReceipt(cart, pickup, now));
+      setCart([]);
+      show("done");
+    }
   }
   return (
     <CartContext.Provider value={{ add }}>
@@ -212,21 +199,35 @@ function App() {
               </button>
             }
           </nav>
-          <button className="bag" onClick={() => show("cart")}>
-            {bag} <span>{count}</span>
-          </button>
+          <div className="order-tools">
+            {receipt && (
+              <button
+                className="plain ticket-link"
+                onClick={() => show("done")}
+              >
+                Last order
+              </button>
+            )}
+            <button className="bag" onClick={() => show("cart")}>
+              {bag} <span aria-live="polite">{count}</span>
+            </button>
+          </div>
         </div>
       </header>
       <main id="top" className="wrap">
         <section className="hero">
           <div className="copy">
-            <small>{"PIZZAPP   /   THE HOUSE MENU"}</small>
+            <small>{"PICKUP   /   11 AM – 9 PM"}</small>
             <h1>
               Pizza, straight
               <br />
               from the oven.
             </h1>
-            <p>{"Try a pickup order or a table reservation. Demo only."}</p>
+            <p>
+              {
+                "Choose your pie and a pickup time, or book a table. Interactive demo."
+              }
+            </p>
             <div className="actions">
               <a
                 className="cta"
@@ -293,6 +294,12 @@ function App() {
             </p>
           )}
         </section>
+        {count > 0 && (
+          <button className="dock" onClick={() => show("cart")}>
+            <span>View cart · {count}</span>
+            <b>{money(subtotal + tax)}</b>
+          </button>
+        )}
         <footer>
           {brand}　 /　 Luis Paz Dev　 ·　 Interactive demo. Sample prices and
           products. No live transactions.
@@ -307,7 +314,7 @@ function App() {
         }}
       >
         <div className="line">
-          <h2 id="dialogTitle">
+          <h2 id="dialogTitle" tabIndex={-1}>
             {
               {
                 cart: "Your " + bag.toLowerCase(),
@@ -340,7 +347,11 @@ function App() {
                       {""}
                       {r.option} · {money(price(r) * r.quantity)}
                     </p>
-                    <div className="qty">
+                    <div
+                      className="qty"
+                      role="group"
+                      aria-label={get(r).name + " " + r.option}
+                    >
                       <button
                         aria-label="Decrease"
                         onClick={() => {
@@ -368,8 +379,30 @@ function App() {
             )}
             {!!cart.length && (
               <>
-                <p>Subtotal　{money(subtotal)}</p>
-                <p>Sample tax (4%)　{money(tax)}</p>
+                {cart.some((row) => row.id < 4) &&
+                  !cart.some((row) => row.id === 5) && (
+                    <div className="pair">
+                      <img alt="" src={images.drinksmenu} />
+                      <div>
+                        <b>Citrus iced tea</b>
+                        <br />
+                        {money(catalog[4].price)}
+                      </div>
+                      <button
+                        onClick={() =>
+                          add({ id: 5, option: "Regular", quantity: 1 })
+                        }
+                      >
+                        Add tea +
+                      </button>
+                    </div>
+                  )}
+                <p className="line">
+                  Subtotal <span>{money(subtotal)}</span>
+                </p>
+                <p className="line">
+                  Sample tax (4%) <span>{money(tax)}</span>
+                </p>
                 <h3 className="line">
                   Total <span>{money(subtotal + tax)}</span>
                 </h3>
@@ -421,10 +454,16 @@ function App() {
                 </label>
               </>
             ) : (
-              <p>
-                {count} item{count === 1 ? "" : "s"} · {money(subtotal + tax)} ·
-                No charge
-              </p>
+              <>
+                <Pickup choices={choices} />
+                <p className="fine">
+                  Allow 30 minutes. Choose from the next three calendar days.
+                </p>
+                <p>
+                  {count} item{count === 1 ? "" : "s"} · {money(subtotal + tax)}{" "}
+                  · No charge
+                </p>
+              </>
             )}
             <button disabled={busy} className="cta">
               Confirm simulation
@@ -440,9 +479,26 @@ function App() {
             )}
           </form>
         )}
-        {["done", "reserved"].includes(view) && (
+        {view === "done" && receipt && (
+          <Ticket
+            receipt={receipt}
+            empty={!cart.length}
+            saved={ticketSaved}
+            reorder={() => {
+              if (!cart.length) {
+                setCart(receipt.rows);
+                show("cart");
+              }
+            }}
+            clear={() => {
+              remember(null);
+              dlg.current.close();
+            }}
+          />
+        )}
+        {view === "reserved" && (
           <>
-            <h3>{receipt}</h3>
+            <h3>{reservation}</h3>
             <p>Simulation complete. Nothing was booked, charged or sent.</p>
             <button className="cta" onClick={() => dlg.current.close()}>
               Done

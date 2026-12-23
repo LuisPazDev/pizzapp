@@ -517,3 +517,145 @@ dialog {
 dialog h3 {
   overflow-wrap: anywhere;
 }
+/* Pickup and repeat orders */
+.order-tools,
+.pair,
+.ticket li,
+.dock {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#dialogTitle:focus {
+  outline: 0;
+}
+.close {
+  flex-shrink: 0;
+}
+dialog {
+  overscroll-behavior: contain;
+}
+.ticket,
+.pair {
+  padding: 16px;
+  margin: 18px 0 8px;
+  background: var(--soft);
+  border-radius: 14px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.ticket strong {
+  display: block;
+  margin: 4px 0;
+}
+.ticket ul {
+  padding: 10px 0;
+  border-block: 1px dashed #8b655e80;
+  margin: 14px 0;
+}
+.ticket li {
+  justify-content: space-between;
+  padding: 6px 0;
+}
+.ticket h3 {
+  margin-top: 10px;
+}
+.ticket .line {
+  margin-block: 6px;
+}
+.pair {
+  padding: 10px;
+  gap: 8px;
+  font-size: 14px;
+}
+.pair img {
+  max-width: 15%;
+  mix-blend-mode: multiply;
+}
+.pair button {
+  font-size: 14px;
+  margin-left: auto;
+  background: var(--bg);
+  padding: 0 10px;
+  border-radius: 24px;
+}
+.fine {
+  font-size: 14px;
+  color: #655049;
+  margin: 10px 0;
+}
+.dock {
+  display: none;
+  position: sticky;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  background: var(--ink);
+  color: white;
+  width: 100%;
+  justify-content: space-between;
+  font-size: 16px;
+  padding: 15px 22px;
+  border-radius: 28px;
+  box-shadow: 0 5px 16px #301f1b40;
+  margin: 0 0 12px;
+}
+article select {
+  width: 112px;
+  padding: 10px 5px;
+}
+article .line:last-child {
+  gap: 8px;
+}
+article .line:last-child .add {
+  padding-inline: 8px;
+}
+@media (max-width: 700px) {
+  .dock {
+    display: flex;
+  }
+  .order-tools {
+    gap: 10px;
+  }
+  .ticket-link {
+    font-size: 13px;
+  }
+  .bar .bag {
+    font-size: 14px;
+    padding-inline: 11px;
+  }
+  .bar .brand {
+    font-size: 24px;
+  }
+  .bar {
+    gap: 5px;
+  }
+  footer {
+    font-size: 13px;
+  }
+  .item img {
+    width: 20%;
+  }
+  .ticket {
+    padding: 13px;
+    font-size: 14px;
+  }
+  .filters button {
+    padding-inline: 10px;
+  }
+  .hero .actions {
+    gap: 10px;
+  }
+}
+@media (max-width: 360px) {
+  .hero .actions .cta {
+    padding-inline: 11px;
+  }
+  .hero .actions .plain {
+    font-size: 12px;
+  }
+  dialog {
+    padding: 15px;
+  }
+  .pair button {
+    padding: 0 7px;
+  }
+}
