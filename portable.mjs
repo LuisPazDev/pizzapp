@@ -9,11 +9,11 @@ for (const f of fs.readdirSync(".").filter((n) => n.endsWith(".webp"))) {
 }
 const portable = inline("index.html")
   .replace(
-    '<link rel="stylesheet" href="style.css" />',
+    '<link rel="stylesheet" href="style.css?v=studio19" />',
     () => "<style>" + inline("style.css") + "</style>",
   )
   .replace(
-    '<script src="store.js"></script>',
+    '<script src="store.js?v=studio19"></script>',
     () =>
       "<script>" + bundle.replaceAll("</script", "<\\/script") + "</script>",
   );

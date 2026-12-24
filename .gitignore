@@ -3,3 +3,5 @@ store.js
 .env*
 .DS_Store
 PizzApp.html
+
+studio.sqlite*
