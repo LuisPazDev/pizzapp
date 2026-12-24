@@ -6,6 +6,10 @@ Pair a 12-inch Garden pie with citrus iced tea for $21.84 including illustrative
 
 Reserve holds a table for 90 minutes. Half-hour slots have sample holds on large tables to demonstrate the waitlist. Only one active order per fulfillment slot is allowed. The menu, service hours and performance metrics live in Admin.
 
+[![PizzApp storefront with a pizza builder and reservation tools](pizzapp.jpg)](https://luispazdev.github.io/pizzapp/)
+
+Customize size, crust, sauce and toppings, then add a meal combo. Try a tip and a coupon before checkout. Open the [kitchen board](https://luispazdev.github.io/pizzapp/#kitchen) in a second tab to prioritize a ticket, add a delay or advance it through the oven. Compare peak hours and time to ready in Admin.
+
 ## Explore the demo
 
 Open Admin to review inventory, manage availability, toggle SAVE10, advance tickets and export the order ledger. Choose Lost acknowledgement at checkout to create a pending handoff. Retry from the queue and replay the same event. The event ID stays stable. Payment declined leaves the cart intact. Orders contains receipts, downloadable JSON and a text invoice.
@@ -13,6 +17,10 @@ Open Admin to review inventory, manage availability, toggle SAVE10, advance tick
 ## Scope
 
 This educational project uses fictional prices, generated product images and a synthetic customer. Taxes, tips, fulfillment, staff controls and CRM receipts are illustrative. No real payments, accounts, messages or merchant connections. The public demo stores state in the current browser. Use a fresh browser context for a clean run. Cross-tab updates need shared storage and a modern HTTPS browser with Web Locks. A temporary session cannot sync.
+
+## Planning a similar project?
+
+[See the full portfolio](https://luispazdev.github.io/portfolio/#projects) or [message Luis on LinkedIn](https://www.linkedin.com/in/luispazdev/) with a sample workflow and the result you need. Please omit credentials and personal data.
 
 ## Reproduce
 
