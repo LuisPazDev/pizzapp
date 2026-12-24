@@ -74,23 +74,29 @@ export function totals(rows) {
   return { count, subtotal, tax, total: subtotal + tax };
 }
 
-// The simulated restaurant follows the visitor's clock. Generate calendar
-// boundaries locally so a DST transition cannot shift opening time.
-export function slots(now = new Date()) {
-  const results = [];
-  for (let offset = 0; offset < 3; offset++) {
-    for (let minute = 11 * 60; minute <= 21 * 60; minute += 30) {
-      const at = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate() + offset,
-        0,
-        minute,
-      );
-      if (at - now >= 30 * 60000) results.push(at.toISOString());
-    }
-  }
-  return results;
+const clock=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit',hourCycle:'h23',hour:'2-digit',minute:'2-digit'});
+function civil(d){
+ const parts=Object.fromEntries(clock.formatToParts(d).map(p=>[p.type,Number(p.value)]));
+ return Date.UTC(parts.year,parts.month-1,parts.day,parts.hour,parts.minute)
+}
+export function storeDay(now=new Date()){return new Date(civil(now)).toISOString().slice(0,10)}
+// Opening hours are outside the repeated/skipped early-morning DST hour.
+export function instant(day,hhmm){
+ const target=Date.parse(day+'T'+hhmm+':00Z');
+ const probe=target+6*3600000;
+ return new Date(probe+target-civil(new Date(probe)))
+}
+export function slots(now=new Date()){
+ const opening=Date.parse(storeDay(now)+'T11:00:00Z'), results=[];
+ for(let i=0;i<3;i++){
+   const day=new Date(opening+86400000*i).toISOString().slice(0,10);
+   const start=instant(day,'11:00').getTime();
+   for(let n=0;n<=20;n++){
+    const at=start+1800000*n;
+    if(at-now>=1800000)results.push(new Date(at).toISOString())
+   }
+ }
+ return results;
 }
 const validId = /^[A-F0-9]{16}$/;
 const validInstant = (x) =>

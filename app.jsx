@@ -11,7 +11,7 @@ import {
   totals,
   makeReceipt,
   restoreReceipt,
-  slots,
+  slots,storeDay,instant,
 } from "./orders.mjs";
 const images = IMAGES,
   brand = "PizzApp",
@@ -26,13 +26,6 @@ function load() {
       return c.map(({ id, option, quantity }) => ({ id, option, quantity }));
   } catch {}
   return [];
-}
-function day(d = new Date()) {
-  return [
-    d.getFullYear(),
-    String(d.getMonth() + 1).padStart(2, "0"),
-    String(d.getDate()).padStart(2, "0"),
-  ].join("-");
 }
 function Product({ item }) {
   const { add } = useContext(CartContext),
@@ -65,7 +58,7 @@ function Product({ item }) {
         )}
         <button
           className="add"
-          aria-label={"Add " + item.name + " to cart"}
+          aria-label={(option ? "Add to cart ＋" : "Select size")+" for "+item.name}
           disabled={!option}
           onClick={() => add(r)}
         >
@@ -74,6 +67,19 @@ function Product({ item }) {
       </div>
     </article>
   );
+}
+function archive(){
+ try{return JSON.parse(localStorage.getItem('pz.history.1')||'[]').map(r=>restoreReceipt(JSON.stringify(r))).filter(Boolean)}
+ catch{return []}
+}
+function saveHistory(next){
+ const past=archive().filter(r=>r.id!==next.id);
+ const active=r=>Date.parse(r.pickup)>Date.now()&&localStorage.getItem('pizzapp.demo.kitchen.'+r.id)!=='Cancelled';
+ const keep=[next,...past.filter((r,i)=>i<63||active(r))];
+ localStorage.setItem('pz.history.1',JSON.stringify(keep))
+}
+function available(){
+ return slots().filter(t=>!archive().some(r=>r.pickup===t&&localStorage.getItem('pizzapp.demo.kitchen.'+r.id)!=='Cancelled'))
 }
 function App() {
   const [cart, setCart] = useState(load),
@@ -109,7 +115,7 @@ function App() {
     }
   }, [view]);
   function show(v) {
-    if (v === "checkout") setChoices(slots());
+    if (v === "checkout") setChoices(available());
     if (v === "checkout" || v === "book") {
       lock.current = false;
       setBusy(false);
@@ -122,8 +128,17 @@ function App() {
   function remember(next) {
     setReceipt(next);
     try {
-      if (next) localStorage.setItem(receiptKey, JSON.stringify(next));
-      else localStorage.removeItem(receiptKey);
+      if (next) {
+        localStorage.setItem(receiptKey, JSON.stringify(next));
+        saveHistory(next)
+      }
+      else {
+        localStorage.removeItem(receiptKey);
+        if(receipt){
+          localStorage.setItem("pz.history.1",JSON.stringify(archive().filter(r=>r.id!==receipt.id)));
+          localStorage.removeItem("pizzapp.demo.kitchen."+receipt.id);
+        }
+      }
       setTicketSaved(true);
     } catch {
       setTicketSaved(false);
@@ -157,13 +172,13 @@ function App() {
     const f = new FormData(e.currentTarget),
       table = view === "book";
     if (!String(f.get("name")).trim()) return err("Enter a sample name.");
-    if (table && !(new Date(f.get("date") + "T" + f.get("time")) > new Date()))
+    if (table && !(instant(f.get("date"),f.get("time")) > new Date()))
       return err("Choose a future time.");
     if (!table && !cart.length) return;
     const now = new Date();
     const pickup = f.get("pickup");
-    if (!table && !slots(now).includes(pickup)) {
-      setChoices(slots(now));
+    if (!table && !available().includes(pickup)) {
+      setChoices(available());
       return err("That time is no longer available. Choose a new pickup time.");
     }
     lock.current = true;
@@ -174,7 +189,7 @@ function App() {
           (f.get("guests") === "1" ? " guest · " : " guests · ") +
           f.get("date") +
           " · " +
-          f.get("time"),
+          f.get("time")+" Dallas",
       );
       show("reserved");
     } else {
@@ -217,7 +232,7 @@ function App() {
       <main id="top" className="wrap">
         <section className="hero">
           <div className="copy">
-            <small>{"PICKUP   /   11 AM – 9 PM"}</small>
+            <small>{"DALLAS PICKUP   /   11 AM – 9 PM"}</small>
             <h1>
               Pizza, straight
               <br />
@@ -301,7 +316,7 @@ function App() {
           </button>
         )}
         <footer>
-          {brand}　 /　 Luis Paz Dev　 ·　 Interactive demo. Sample prices and
+          {brand}　 /　 <a href="https://luispazdev.github.io/portfolio/#projects">Luis Paz Dev</a>　 ·　 Interactive demo. Sample prices and
           products. No live transactions.
         </footer>
       </main>
@@ -434,10 +449,10 @@ function App() {
               <>
                 <label>
                   Date
-                  <input name="date" required type="date" min={day()} />
+                  <input name="date" required type="date" min={storeDay()} />
                 </label>
                 <label>
-                  Time (local)
+                  Time (Dallas)
                   <select name="time">
                     {["17:00", "18:00", "19:00", "20:00", "21:00"].map((t) => (
                       <option key={t}>{t}</option>
@@ -456,6 +471,7 @@ function App() {
             ) : (
               <>
                 <Pickup choices={choices} />
+                <small>One pickup per Dallas slot in this browser. Cancelling frees the slot.</small>
                 <p className="fine">
                   Allow 30 minutes. Choose from the next three calendar days.
                 </p>

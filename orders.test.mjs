@@ -1,3 +1,4 @@
+process.env.TZ="America/Chicago";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -81,4 +82,16 @@ test("replayed receipt exports stable identifiers and reconciles cents", () => {
     e.items.reduce((a, b) => a + b.quantity * b.unit_cents, e.fee_cents),
   );
   assert.notEqual(e.order_id, asEvent(makeReceipt(rows, first, now)).order_id);
+});
+
+test('Dallas date across visitors, cutoff and midnight',()=>{
+ const when=new Date('2026-12-25T04:30:00Z');
+ const expected=slots(when);
+ try{
+  for(const zone of ['Asia/Tokyo','America/Los_Angeles','Europe/London']){
+   process.env.TZ=zone;
+   assert.deepEqual(slots(when),expected);
+   assert.equal(expected[0],'2026-12-25T17:00:00.000Z')
+  }
+ }finally{process.env.TZ='America/Chicago'}
 });
