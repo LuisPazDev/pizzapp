@@ -13,7 +13,7 @@ const portable = inline("index.html")
     () => "<style>" + inline("style.css") + "</style>",
   )
   .replace(
-    '<script src="store.js?v=studio19"></script>',
+    '<script src="store.js?v=studio23"></script>',
     () =>
       "<script>" + bundle.replaceAll("</script", "<\\/script") + "</script>",
   );
