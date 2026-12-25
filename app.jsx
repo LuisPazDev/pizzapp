@@ -581,7 +581,7 @@ function App() {
           </div>
         )}
         <footer>
-          Luis Paz Dev · Restaurant demo · Illustrative menu
+          LuisPazDev · Restaurant demo · Illustrative menu
           images · Fictional data saved in this browser.{" "}
           {nav("Studio", "Explore operations")}
         </footer>
